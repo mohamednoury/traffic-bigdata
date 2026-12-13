@@ -1,0 +1,11 @@
+﻿<configuration>
+  <input>
+    <net-file value="corridor.net.xml"/>
+    <route-files value="corridor.rou.xml"/>
+  </input>
+  <time>
+    <begin value="0"/>
+    <end value="600"/>
+    <step-length value="1.0"/>
+  </time>
+</configuration>
