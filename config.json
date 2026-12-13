@@ -1,0 +1,13 @@
+{
+  "bootstrap_servers": "localhost:9092",
+  "topic": "trafic",
+  "publish_interval_sec": 1.0,
+  "sensors": [
+    {"sensor_id": "SENS_01", "segment_id": "TRONCON_01", "base_speed_kmh": 75.0, "capacity_veh": 35, "congestion_bias": 0.25},
+    {"sensor_id": "SENS_02", "segment_id": "TRONCON_01", "base_speed_kmh": 70.0, "capacity_veh": 35, "congestion_bias": 0.45},
+    {"sensor_id": "SENS_03", "segment_id": "TRONCON_02", "base_speed_kmh": 65.0, "capacity_veh": 30, "congestion_bias": 0.70},
+    {"sensor_id": "SENS_04", "segment_id": "TRONCON_02", "base_speed_kmh": 65.0, "capacity_veh": 30, "congestion_bias": 0.55},
+    {"sensor_id": "SENS_05", "segment_id": "TRONCON_03", "base_speed_kmh": 80.0, "capacity_veh": 40, "congestion_bias": 0.15},
+    {"sensor_id": "SENS_06", "segment_id": "TRONCON_03", "base_speed_kmh": 80.0, "capacity_veh": 40, "congestion_bias": 0.30}
+  ]
+}
