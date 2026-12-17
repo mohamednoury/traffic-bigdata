@@ -1,0 +1,5 @@
+﻿<routes>
+  <vType id="car" accel="2.6" decel="4.5" sigma="0.5" length="5.0" maxSpeed="33.3"/>
+  <route id="r_main" edges="E1 E2 E3"/>
+  <flow id="f_cars" type="car" route="r_main" begin="0" end="600" vehsPerHour="1800"/>
+</routes>

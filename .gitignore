@@ -1,0 +1,20 @@
+﻿.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+*.log
+*.zip
+*.jsonl
+
+# Large datasets & local artifacts
+.venv/
+__pycache__/
+*.py[cod]
+data/*.h5
+data/*.csv
+data/*.pkl
+data/*.txt
+!data/replay_trafic.csv
