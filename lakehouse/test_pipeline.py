@@ -15,9 +15,12 @@ def main():
 
         spark = session()
         try:
+            from .forecast import OUTPUT, load_or_train
+            model = load_or_train(spark)
+
             def send(messages, batch):
                 rows = [(0, i, message.encode()) for i, message in enumerate(messages)]
-                process(spark.createDataFrame(rows, "partition INT, offset LONG, value BINARY"), batch)
+                process(spark.createDataFrame(rows, "partition INT, offset LONG, value BINARY"), batch, model)
 
             data = [row for group in iter_csv_batches("data/replay_trafic.csv") for row in group]
             messages = [json.dumps(row) for row in data]
@@ -43,6 +46,16 @@ def main():
                 assert abs(row.mean_speed_kmh - avg) < 0.00501
                 assert row.measurement_count == len(speeds)
                 assert row.congestion_level == ("FLUIDE" if avg >= 55 else "MODERE" if avg >= 30 else "CONGESTIONNE")
+            forecasts = spark.read.format("hudi").load(OUTPUT).collect()
+            assert len(forecasts) == 6  # trois tronçons, deux périodes
+            for forecast in forecasts:
+                speeds = [r["speed_kmh"] for r in data
+                          if r["segment_id"] == forecast.segment_id
+                          and int(r["timestamp"][14:16]) // 5 == forecast.window_start.minute // 5]
+                assert abs(forecast.mean_speed_kmh - sum(speeds) / len(speeds)) < 0.00501
+                assert forecast.measurement_count == len(speeds)
+                assert forecast.target_start == forecast.window_end
+                assert 0 <= forecast.forecast_speed_kmh <= 300
             print(f"OK : {len(data)} mesures Silver, {len(gold)} fenêtres Gold.")
         finally:
             spark.stop()

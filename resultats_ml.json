@@ -1,0 +1,11 @@
+{
+  "n_test": 17171,
+  "mae_kmh": 4.305708825904348,
+  "rmse_kmh": 6.631481929838687,
+  "baseline_mae_kmh": 4.37602119853244,
+  "baseline_rmse_kmh": 6.780966106215541,
+  "n_train": 59140,
+  "cutoff": "2012-03-12 00:00:00",
+  "test_start": "2012-03-15 00:00:00",
+  "version": "gbt-delta-metr-la-20120311-v1"
+}

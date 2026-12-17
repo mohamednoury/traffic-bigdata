@@ -1,6 +1,10 @@
 # ISSE-06 · Supervision du trafic routier
 
-Partie 2 · Data Lake et Lakehouse Hudi. Le dossier inclut le producteur original du dépôt
+Parties 1 à 3 · Ingestion, Lakehouse Hudi, Structured Streaming et MLlib.
+
+[Guide de la partie 3, résultats et démonstration](PARTIE_3.md)
+
+Le dossier inclut le producteur original du dépôt
 [mohamednoury/traffic-bigdata](https://github.com/mohamednoury/traffic-bigdata), version 9819ec7.
 
 ## Lancer sous Windows
@@ -53,8 +57,13 @@ des mêmes données, 360 mesures Silver et 30 fenêtres Gold.
 - **Bronze** · `s3a://trafic/bronze/trafic` conserve les octets Kafka dans la colonne value des fichiers Parquet avec clé, date, partition et offset. Le lot est réécrit à l'identique en cas de reprise. Les messages invalides restent en Bronze et sont copiés dans `rejets` avec le motif.
 - **Silver** · `s3a://trafic/silver/mesures` est une table Hudi Copy-on-Write partitionnée par sensor_id. La clé associe capteur et instant UTC à la microseconde. Une correction conserve le même capteur et le même tronçon. La vitesse acceptée va de 0 à 300 km/h, le comptage est positif ou nul et l'occupation va de 0 à 1.
 - **Gold** · `s3a://trafic/gold/congestion` est une table Hudi par jour UTC. Chaque ligne correspond à un tronçon et une minute, début inclus et fin exclue. Chaque mesure a le même poids. Le niveau est CONGESTIONNE sous 30 km/h, MODERE de 30 à moins de 55 et FLUIDE dès 55. Le cumul vehicle_observations peut compter plusieurs fois le même véhicule.
-- **Reprise** · Un seul processus écrit les deux tables. Toutes les 30 secondes, il recalcule les minutes concernées à partir du snapshot Silver. La lecture de Silver peut parcourir tout l'historique, ce qui convient au jeu de démonstration. Le checkpoint est dans `s3a://trafic/checkpoints/trafic`.
-- **Intégration** · Depuis la même image, utiliser `spark.read.format("hudi").load(GOLD)` avec la session de storage.py. Le broker est accessible sur kafka:29092 dans Compose et localhost:9092 depuis Windows. MLlib, Airflow et Grafana relèvent des parties suivantes.
+- **Reprise** · Un seul processus écrit les trois tables. Toutes les 30 secondes, il recalcule les minutes concernées à partir du snapshot Silver. La lecture de Silver peut parcourir tout l'historique, ce qui convient au jeu de démonstration. Le checkpoint est dans `s3a://trafic/checkpoints/trafic`.
+- **Intégration** · Depuis la même image, utiliser `spark.read.format("hudi").load(GOLD)` avec la session de storage.py. Le broker est accessible sur kafka:29092 dans Compose et localhost:9092 depuis Windows. Airflow et Grafana relèvent des parties suivantes.
+
+
+## Intégration de la partie 3
+
+Le modèle est entraîné automatiquement au premier lancement avant la lecture Kafka. La première exécution peut donc être plus longue. Les commandes de démarrage restent les mêmes. Voir PARTIE_3.md pour les fichiers à intégrer, les tests et le détail de la nouvelle table.
 
 ## Ajouter au dépôt commun
 
