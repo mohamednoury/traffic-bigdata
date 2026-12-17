@@ -1,4 +1,4 @@
-# Démonstration locale des parties 1 et 2 uniquement.
+# Démonstration locale des parties 1, 2 et 3.
 x-app: &app
   build:
     context: .
@@ -55,7 +55,10 @@ services:
 
   lakehouse:
     <<: *app
-    environment: *s3
+    environment:
+      <<: *s3
+      ENABLE_FORECAST: "${ENABLE_FORECAST:-1}"
+      PYSPARK_SUBMIT_ARGS: '--driver-memory 2g pyspark-shell'
     depends_on:
       init: {condition: service_completed_successfully}
     restart: on-failure:3

@@ -1,4 +1,4 @@
-﻿.venv/
+.venv/
 venv/
 __pycache__/
 *.pyc
@@ -18,3 +18,4 @@ data/*.csv
 data/*.pkl
 data/*.txt
 !data/replay_trafic.csv
+!data/ml_history.csv

@@ -1,4 +1,4 @@
-﻿import argparse
+import argparse
 import csv
 import json
 from datetime import datetime, timezone
@@ -80,7 +80,7 @@ def stream_matrix(csv_path: str, source: str, bootstrap: str, topic: str, rows: 
                     "occupancy": None,
                     "congestion_level": derive_congestion(speed_kmh),
                 }
-                producer.produce(topic, value=json.dumps(msg).encode("utf-8"))
+                producer.produce(topic, key=str(msg["sensor_id"]).encode("utf-8"), value=json.dumps(msg).encode("utf-8"))
                 count += 1
     producer.flush()
     print(f"Published {count} {source} records to {topic}")
@@ -116,7 +116,7 @@ def stream_pems(csv_path: str, bootstrap: str, topic: str, limit: int):
                 "occupancy": occ_ratio,
                 "congestion_level": derive_congestion(speed_kmh, occ_ratio),
             }
-            producer.produce(topic, value=json.dumps(msg).encode("utf-8"))
+            producer.produce(topic, key=str(msg["sensor_id"]).encode("utf-8"), value=json.dumps(msg).encode("utf-8"))
             count += 1
     producer.flush()
     print(f"Published {count} pems records to {topic}")
@@ -156,7 +156,7 @@ def stream_pems_5minagg(txt_path: str, bootstrap: str, topic: str, limit: int):
                 "occupancy": occ_ratio,
                 "congestion_level": derive_congestion(speed_kmh, occ_ratio),
             }
-            producer.produce(topic, value=json.dumps(msg).encode("utf-8"))
+            producer.produce(topic, key=str(msg["sensor_id"]).encode("utf-8"), value=json.dumps(msg).encode("utf-8"))
             count += 1
     producer.flush()
     print(f"Published {count} pems (5minagg) records to {topic}")
