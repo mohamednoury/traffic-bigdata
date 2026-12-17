@@ -10,9 +10,12 @@ services:
       AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
       AIRFLOW__CORE__DEFAULT_TIMEZONE: Africa/Casablanca
 
+    
+      
     volumes:
       - ./dags:/opt/airflow/dags
       - airflow_data:/opt/airflow
+      - ./reports:/opt/airflow/reports  
 
     ports:
       - "127.0.0.1:8080:8080"
