@@ -1,53 +1,118 @@
 
-# Airflow Orchestration
+# ISSE-06 — Apache Airflow Orchestration
 
-## Overview
+## Responsibilities
 
-This module manages the scheduling and orchestration
-of the traffic Big Data pipeline using Apache Airflow.
+- Daily traffic reporting.
+- Data quality validation.
+- Traffic KPI aggregation.
+- Weekly Spark MLlib retraining.
+- Model evaluation and candidate persistence.
+- Automated DAG validation.
 
-## DAGs
+## Technologies
 
-### Traffic Model Retraining
+- Apache Airflow 2.10.5
+- Apache Spark 3.5.5
+- Apache Hudi
+- MinIO
+- Python
+- Docker Compose
 
-DAG ID: traffic_model_retraining
+## Daily reporting
 
-Schedule: Weekly
+DAG: traffic_daily_report
+Schedule: daily, UTC.
 
-Tasks:
-- Load Gold layer data
-- Preprocess data
-- Retrain the machine learning model
-- Evaluate model performance
-- Save the validated model
+Reads the Hudi Gold snapshot:
 
-### Daily Traffic Report
+s3a://trafic/gold/congestion
 
-DAG ID: traffic_daily_report
+Filters records by day_utc, validates aggregated
+measurements, computes traffic indicators and saves
+a JSON report in airflow/reports.
 
-Schedule: Daily
+The total vehicle count represents observations,
+not necessarily unique vehicles.
 
-Tasks:
-- Collect daily traffic data
-- Validate data quality
-- Calculate traffic KPIs
-- Generate the daily report
-- Save the report
+## Model retraining
 
-## Current Status
+DAG: traffic_model_retraining
+Schedule: weekly, UTC.
 
-- Initial DAG structure implemented
-- Task dependencies defined
-- Scheduling configured
-- Retry policy configured
-- Placeholder tasks used for initial development
+Reuses lakehouse.forecast.fit from the ML component.
 
-## Next Steps
+The default training dataset is data/ml_history.csv.
 
-- Configure Airflow with Docker
-- Test DAG execution
-- Integrate MinIO and Apache Hudi
-- Connect the machine learning pipeline
-- Implement traffic KPI calculation
-- Integrate PostgreSQL reporting
-- Perform integration tests
+The workflow validates the dataset, trains the model,
+evaluates MAE and RMSE against the baseline and
+persists a validated model candidate.
+
+Model candidates and evaluation metrics are saved
+in airflow/models.
+
+The current ML component uses fixed chronological
+training and testing periods. Retraining on new
+periods requires updating those periods.
+
+The task ID load_gold_data is retained for compatibility
+with the initial DAG. It currently loads ML history CSV.
+
+Candidate models are not automatically deployed to
+the running streaming service.
+
+## Integration prerequisites
+
+The complete repository must contain the lakehouse
+storage and forecast modules and data/ml_history.csv.
+
+Kafka, MinIO and the lakehouse pipeline must be running.
+
+For separate development worktrees, configure
+TRAFFIC_REPO_PATH to point to the integrated repository.
+
+Configure S3_ENDPOINT to reach the MinIO service.
+
+## Start Airflow
+
+docker compose -f airflow/docker-compose.yml up -d --build
+
+Airflow UI: http://localhost:8080
+
+## Validation
+
+docker exec traffic-airflow airflow dags list
+
+docker exec traffic-airflow airflow dags list-import-errors
+
+## Trigger workflows
+
+docker exec traffic-airflow airflow dags unpause traffic_daily_report
+
+docker exec traffic-airflow airflow dags trigger traffic_daily_report
+
+docker exec traffic-airflow airflow dags unpause traffic_model_retraining
+
+docker exec traffic-airflow airflow dags trigger traffic_model_retraining
+
+A specific reporting date can be supplied through
+the DAG configuration using report_date (YYYY-MM-DD).
+
+## Outputs
+
+- Daily JSON traffic reports.
+- Data quality indicators.
+- Traffic KPIs.
+- Spark ML model candidates.
+- MAE and RMSE evaluation metrics.
+- Airflow execution logs.
+
+## Integration status
+
+The initial demo reporting workflow was validated locally.
+
+The Hudi reporting and ML integration require validation
+against the complete team repository.
+
+PostgreSQL and Grafana report ingestion depend on the
+final shared integration architecture.

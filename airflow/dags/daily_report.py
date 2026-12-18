@@ -1,106 +1,140 @@
 
 import json
+import subprocess
+import sys
+import os
+
 from pathlib import Path
-from datetime import timedelta
+from datetime import timedelta, date
 
 import pendulum
 
 from airflow import DAG
 from airflow.operators.python import PythonOperator
 
-from traffic_utils.reporting import (
-    validate_data,
-    calculate_kpis
-)
+
+REPORTS = Path("/opt/airflow/reports")
+REPO = os.getenv("TRAFFIC_REPO", "/opt/traffic")
 
 
-def collect_daily_data():
-    # Temporary demonstration dataset.
-    # Replace with the real Gold data source.
-    return [
-        {"road": "R1", "speed": 20, "vehicles": 40},
-        {"road": "R1", "speed": 30, "vehicles": 20},
-        {"road": "R2", "speed": 55, "vehicles": 15},
-        {"road": "R3", "speed": 45, "vehicles": 25}
-    ]
+def collect_daily_data(ti, dag_run, data_interval_start):
+
+    conf = dag_run.conf or {}
+
+    report_date = conf.get(
+        "report_date",
+        data_interval_start.in_timezone("UTC").to_date_string()
+    )
+
+    date.fromisoformat(report_date)
+
+    REPORTS.mkdir(parents=True, exist_ok=True)
+
+    output = REPORTS / f".staging_{report_date}.json"
+
+    subprocess.run(
+        [
+            sys.executable,
+            "/opt/airflow/jobs/gold_report.py",
+            report_date,
+            str(output)
+        ],
+        cwd=REPO,
+        check=True
+    )
+
+    return str(output)
 
 
-def check_data_quality(ti):
-    records = ti.xcom_pull(
+def validate_daily_data(ti):
+
+    path = ti.xcom_pull(
         task_ids="collect_daily_data"
     )
 
-    valid_records = validate_data(records)
+    report = json.loads(Path(path).read_text())
 
-    return {
-        "records": valid_records,
-        "quality_percentage": round(
-            len(valid_records) / len(records) * 100, 2
-        )
-    }
+    if report["valid_records"] <= 0:
+        raise ValueError("No valid records")
+
+    if not 0 <= report["data_quality"] <= 100:
+        raise ValueError("Invalid data quality")
+
+    return path
 
 
-def compute_kpis(ti):
-    data = ti.xcom_pull(
+def calculate_traffic_kpis(ti):
+
+    path = ti.xcom_pull(
         task_ids="validate_data"
     )
 
-    result = calculate_kpis(data["records"])
+    report = json.loads(Path(path).read_text())
 
-    result["data_quality"] = data["quality_percentage"]
+    if not 0 <= report["average_speed"] <= 300:
+        raise ValueError("Invalid average speed")
 
-    return result
+    if report["total_vehicles"] < 0:
+        raise ValueError("Invalid vehicle count")
+
+    print("Traffic KPIs:", report["average_speed"],
+          report["total_vehicles"])
+
+    return path
 
 
-def generate_daily_report(ti, **context):
-    kpis = ti.xcom_pull(
+def generate_report(ti):
+
+    path = ti.xcom_pull(
         task_ids="calculate_traffic_kpis"
     )
 
-    return {
-        "report_date": context["ds"],
-        "data_source": "demo",
-        **kpis
-    }
+    report = json.loads(Path(path).read_text())
 
+    report["generated_at"] = pendulum.now("UTC").isoformat()
 
-def save_daily_report(ti):
-    report = ti.xcom_pull(
-        task_ids="generate_report"
-    )
-
-    directory = Path("/opt/airflow/reports")
-    directory.mkdir(parents=True, exist_ok=True)
-
-    path = directory / (
-        f"traffic_report_{report['report_date']}.json"
-    )
-
-    path.write_text(
+    Path(path).write_text(
         json.dumps(report, indent=4),
         encoding="utf-8"
     )
 
-    print(f"Report saved: {path}")
+    return path
 
-    return str(path)
+
+def save_report(ti):
+
+    path = Path(
+        ti.xcom_pull(task_ids="generate_report")
+    )
+
+    report = json.loads(path.read_text())
+
+    destination = REPORTS / (
+        f"traffic_report_{report['report_date']}.json"
+    )
+
+    path.replace(destination)
+
+    print(f"Daily report saved: {destination}")
+
+    return str(destination)
 
 
 with DAG(
     dag_id="traffic_daily_report",
-    description="Daily traffic analysis and reporting",
+    description="Daily reporting from Hudi Gold",
     default_args={
         "owner": "imane",
         "retries": 1,
         "retry_delay": timedelta(minutes=5)
     },
     start_date=pendulum.datetime(
-        2026, 12, 17, tz="Africa/Casablanca"
+        2026, 12, 17, tz="UTC"
     ),
     schedule="@daily",
     catchup=False,
     max_active_runs=1,
-    tags=["traffic", "reporting"],
+    tags=["traffic", "reporting", "hudi"]
 ) as dag:
 
     collect = PythonOperator(
@@ -110,22 +144,22 @@ with DAG(
 
     validate = PythonOperator(
         task_id="validate_data",
-        python_callable=check_data_quality
+        python_callable=validate_daily_data
     )
 
     calculate = PythonOperator(
         task_id="calculate_traffic_kpis",
-        python_callable=compute_kpis
+        python_callable=calculate_traffic_kpis
     )
 
     generate = PythonOperator(
         task_id="generate_report",
-        python_callable=generate_daily_report
+        python_callable=generate_report
     )
 
     save = PythonOperator(
         task_id="save_report",
-        python_callable=save_daily_report
+        python_callable=save_report
     )
 
     collect >> validate >> calculate >> generate >> save
