@@ -1,0 +1,41 @@
+
+services:
+  airflow:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: traffic-airflow
+
+    environment:
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AIRFLOW__CORE__DEFAULT_TIMEZONE: UTC
+
+      AWS_ACCESS_KEY_ID: "${MINIO_USER:-trafic}"
+      AWS_SECRET_ACCESS_KEY: "${MINIO_PASSWORD:-trafic-local-06}"
+
+      S3_ENDPOINT: "${S3_ENDPOINT:-http://host.docker.internal:9000}"
+      LAKE_ROOT: "s3a://trafic"
+
+      TRAFFIC_REPO: /opt/traffic
+      PYTHONPATH: /opt/traffic:/opt/airflow/dags
+
+      PYSPARK_SUBMIT_ARGS: "--driver-memory 1g pyspark-shell"
+
+    volumes:
+      - airflow_data:/opt/airflow
+      - ./dags:/opt/airflow/dags
+      - ./jobs:/opt/airflow/jobs
+      - ./reports:/opt/airflow/reports
+      - ./models:/opt/airflow/models
+      - "${TRAFFIC_REPO_PATH:-..}:/opt/traffic:ro"
+
+    ports:
+      - "127.0.0.1:8080:8080"
+
+    command: standalone
+
+volumes:
+  airflow_data:
