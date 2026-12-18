@@ -1,0 +1,18 @@
+apiVersion: 1
+
+datasources:
+  - name: Trafic PostgreSQL
+    uid: trafic-postgres
+    type: postgres
+    access: proxy
+    url: postgres:5432
+    user: trafic
+    secureJsonData:
+      password: trafic-local-06
+    jsonData:
+      database: trafic
+      sslmode: disable
+      postgresVersion: 1600
+      timescaledb: false
+    isDefault: true
+    editable: true
