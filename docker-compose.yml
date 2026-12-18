@@ -1,4 +1,4 @@
-# Démonstration locale des parties 1, 2 et 3.
+# Démonstration locale des parties 1, 2 et 3 + Grafana.
 x-app: &app
   build:
     context: .
@@ -63,6 +63,55 @@ services:
       init: {condition: service_completed_successfully}
     restart: on-failure:3
 
+  # Partie Grafana : lit Gold + prévisions (Hudi/MinIO) toutes les
+  # 30 secondes et les écrit dans PostgreSQL pour Grafana.
+  exporter:
+    <<: *app
+    environment:
+      <<: *s3
+      PGHOST: postgres
+      PGDATABASE: trafic
+      PGUSER: trafic
+      PGPASSWORD: trafic-local-06
+      PYSPARK_SUBMIT_ARGS: '--driver-memory 1g pyspark-shell'
+    # Le code est monté en volume et psycopg2 installé au démarrage :
+    # pas de rebuild de l'image lakehouse (très long à télécharger).
+    # Avant la PR, déplacer psycopg2-binary dans le Dockerfile.
+    volumes: ["./lakehouse:/app/lakehouse:ro"]
+    command:
+      - sh
+      - -ec
+      - |
+        pip install -q psycopg2-binary==2.9.10
+        exec python -m lakehouse.export_grafana
+    depends_on:
+      init: {condition: service_completed_successfully}
+      postgres: {condition: service_started}
+    restart: on-failure:3
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: trafic
+      POSTGRES_USER: trafic
+      POSTGRES_PASSWORD: trafic-local-06
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+
+  grafana:
+    image: grafana/grafana-oss:latest
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: trafic-local-06
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [postgres]
+    volumes:
+      - "grafana_data:/var/lib/grafana"
+      - "./grafana/provisioning:/etc/grafana/provisioning:ro"
+      - "./grafana/dashboards:/var/lib/grafana/dashboards:ro"
+
 volumes:
   broker:
   lake:
+  pgdata:
+  grafana_data:

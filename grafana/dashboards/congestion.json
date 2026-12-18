@@ -1,0 +1,253 @@
+{
+  "uid": "congestion-trafic",
+  "title": "Congestion routière — Gold + prévisions",
+  "description": "Partie Grafana : Gold congestion et prévisions +5 min (Hudi/MinIO) exportés vers PostgreSQL par lakehouse/export_grafana.py. Seuils équipe : rouge < 30 km/h, orange 30-55, vert >= 55.",
+  "tags": [
+    "big-data",
+    "trafic",
+    "grafana"
+  ],
+  "timezone": "utc",
+  "refresh": "30s",
+  "time": {
+    "from": "now-3h",
+    "to": "now"
+  },
+  "schemaVersion": 39,
+  "version": 1,
+  "templating": {
+    "list": [
+      {
+        "name": "segment",
+        "label": "Tronçon",
+        "type": "query",
+        "datasource": {
+          "type": "postgres",
+          "uid": "trafic-postgres"
+        },
+        "query": "SELECT DISTINCT segment_id FROM gold_congestion ORDER BY 1",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Vitesse moyenne — dernière fenêtre",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "trafic-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "trafic-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT ROUND(AVG(mean_speed_kmh)::numeric,1) AS \"km/h\" FROM gold_congestion WHERE window_start = (SELECT MAX(window_start) FROM gold_congestion)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kmh"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 2,
+      "title": "Tronçons congestionnés — dernière fenêtre",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "trafic-postgres"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "trafic-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*) AS troncons FROM gold_congestion WHERE window_start = (SELECT MAX(window_start) FROM gold_congestion) AND congestion_level = 'CONGESTIONNE'",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 3,
+      "title": "Vitesse moyenne par tronçon",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "trafic-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "trafic-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT window_start AS \"time\", segment_id AS metric, mean_speed_kmh FROM gold_congestion WHERE window_start >= (SELECT MAX(window_start) - INTERVAL '3 hours' FROM gold_congestion) AND segment_id IN ($segment) ORDER BY window_start",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kmh",
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 10
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 30
+              },
+              {
+                "color": "green",
+                "value": 55
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Réel vs prévu (+5 min, MLlib)",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "trafic-postgres"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "trafic-postgres"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT window_start AS \"time\", segment_id || ' réel' AS metric, mean_speed_kmh AS value FROM previsions_5min WHERE window_start >= (SELECT MAX(window_start) - INTERVAL '3 hours' FROM previsions_5min) AND segment_id IN ($segment) UNION ALL SELECT target_start AS \"time\", segment_id || ' prévu' AS metric, forecast_speed_kmh AS value FROM previsions_5min WHERE window_start >= (SELECT MAX(window_start) - INTERVAL '3 hours' FROM previsions_5min) AND segment_id IN ($segment) ORDER BY 1",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kmh"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "État actuel des tronçons (du pire au meilleur)",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "trafic-postgres"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "postgres",
+            "uid": "trafic-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT segment_id AS \"Tronçon\", mean_speed_kmh AS \"Vitesse moy. (km/h)\", ROUND((mean_occupancy*100)::numeric,1) AS \"Occupation (%)\", sensor_count AS \"Capteurs\", measurement_count AS \"Mesures\", congestion_level AS \"Niveau\" FROM gold_congestion WHERE window_start = (SELECT MAX(window_start) FROM gold_congestion) AND segment_id IN ($segment) ORDER BY mean_speed_kmh ASC",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {}
+    }
+  ]
+}
